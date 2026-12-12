@@ -1081,12 +1081,10 @@ function ChatsContent() {
   );
   const [shelfAnchor, setShelfAnchor] = useState<keyof typeof SHELF_KIND | null>(null);
   const [listKey, setListKey] = useState(0);
-  const pendingShelfToggle = useRef(false);
   const toggleShelf = useCallback((type: keyof typeof SHELF_KIND, index?: number | null) => {
     const kind = SHELF_KIND[type];
     const key = SHELF_PREFERENCE[kind];
     const expanding = !readPreferences()[key];
-    pendingShelfToggle.current = true;
     // On iOS, jumping beyond the mounted cells can leave a blank viewport until the next drag.
     // Mount at the new anchor, or at the native start where the navigation bar needs a negative inset.
     const fromTop = expanding && Platform.OS === "ios" && (index ?? 0) < 2;
@@ -1157,6 +1155,7 @@ function ChatsContent() {
   const [rows] = useState(() => createListDataSource<Rows>({ isContentEqualByType: rowContent }));
   const [noticeClearance, setNoticeClearance] = useState(0);
   const { folded, scrolling } = useMemo(() => splitFoldedThreadListShelves(items), [items]);
+  const previousFolded = useRef(folded);
   const bottomClearance = Math.max(
     noticeClearance,
     Platform.OS === "android" ? insets.bottom + 88 : 16,
@@ -1327,9 +1326,11 @@ function ChatsContent() {
       });
     }
     const next = [...chips, ...listRows];
-    // Move the header between the list and footer in the same commit, even during deceleration.
-    const toggledShelf = pendingShelfToggle.current;
-    pendingShelfToggle.current = false;
+    // Headers and selected threads must move between the list and footer in the same commit.
+    const footerChanged =
+      folded.length !== previousFolded.current.length ||
+      folded.some(({ item }, index) => item.key !== previousFolded.current[index]?.item.key);
+    previousFolded.current = folded;
     // Retained row versions still incur a native snapshot apply when the source publishes.
     const changed =
       rows.itemCount !== next.length ||
@@ -1338,7 +1339,7 @@ function ChatsContent() {
       if (includesThread) markFirstThreadRowsSubmitted();
       return;
     }
-    if (!toggledShelf && rows.itemCount > 0 && isListScrolling()) {
+    if (!footerChanged && rows.itemCount > 0 && isListScrolling()) {
       let cancelled = false;
       void waitForScrollIdle().then(() => {
         if (cancelled) return;
@@ -1360,6 +1361,7 @@ function ChatsContent() {
     recalledQuery,
     items,
     scrolling,
+    folded,
     contextFor,
     labelByEnvironmentId,
     machineByEnvironmentId,

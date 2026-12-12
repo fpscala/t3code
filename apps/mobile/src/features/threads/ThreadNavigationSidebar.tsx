@@ -1,12 +1,8 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
-import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import {
-  useAppearancePreferences,
-  useAndroidFloatingTabs,
-} from "../settings/appearance/AppearancePreferencesProvider";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -26,13 +22,10 @@ import { use, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import { FLOATING_TABS } from "../layout/workspace/floating-workspace-tabs";
-import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { useBarInset } from "../../components/ui/useBarInset";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects } from "../../state/entities";
 import {
@@ -80,7 +73,10 @@ import { usePendingTaskListActions } from "../home/usePendingTaskListActions";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { useFabScroll } from "../home/FabScrollContext";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
-import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColumn";
+import {
+  useSidebarListInsets,
+  WorkspaceSidebarColumn,
+} from "../layout/workspace/WorkspaceSidebarColumn";
 import { useThreadRowLayout } from "./thread-row-layout";
 import {
   renderThreadListV2ProjectFolderRow,
@@ -160,14 +156,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const searchHistory = useThreadSearchHistory(props.onSearchQueryChange);
   const rowLayout = useThreadRowLayout();
   const messages = useMessages();
-  const floatingTabsEnabled = useAndroidFloatingTabs();
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const drawerColor = materialTheme["--color-drawer"];
 
   const insets = useSafeAreaInsets();
-  const barInset = useBarInset();
-  const { fabSize } = useAndroidControlSizing();
-  const workspace = useWorkspaceTabControls();
   const listRef = useRef<LegendListRef>(null);
   const projects = useProjects();
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
@@ -423,22 +415,15 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           },
         ]
       : threadListV2Items;
-  const iosListPaddingBottom = Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16);
-  const androidListPaddingBottom = Math.max(
-    // The list ends this inset above the bottom the notice measures from.
-    noticeClearance - insets.bottom,
-    floatingTabsEnabled
-      ? (workspace?.bottomClearance ??
-          insets.bottom + FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize) - insets.bottom
-      : 16,
-  );
+  const { nativeTopInset, paddingHorizontal, paddingBottom } =
+    useSidebarListInsets(noticeClearance);
   const shelfAnchor = useThreadListShelfAnchor({
     items: baseListItems,
     listRef,
     listMounted: Platform.OS === "ios" || baseListItems.length > 0,
     estimatedItemSize: 64,
-    nativeTopInset: Platform.OS === "ios" ? barInset : 0,
-    paddingBottom: Platform.OS === "ios" ? iosListPaddingBottom : androidListPaddingBottom,
+    nativeTopInset,
+    paddingBottom,
   });
   const { listItems, folded } = shelfAnchor;
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
@@ -723,18 +708,17 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   };
   const foldedHeaders =
     folded.length > 0 ? (
-      <View
-        style={
-          Platform.OS === "ios"
-            ? [styles.threadListContent, { paddingBottom: iosListPaddingBottom }]
-            : { paddingBottom: androidListPaddingBottom }
-        }
-      >
+      <View style={{ paddingHorizontal, paddingBottom }}>
         {folded.map(({ item }) => (
           <View key={item.key}>{renderListItem({ item })}</View>
         ))}
       </View>
     ) : null;
+  const listContentStyle = {
+    paddingHorizontal,
+    paddingBottom: foldedHeaders ? 0 : paddingBottom,
+    paddingTop: 6,
+  };
   const header = (
     <WorkspaceListHeader
       accessibilityLabel={gt`${{ appName: "T3 Code" }}, Threads`}
@@ -838,13 +822,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 automaticallyAdjustsScrollIndicatorInsets
                 // The column lays the list under its bar, glass or solid; UIKit insets it past both.
                 contentInsetAdjustmentBehavior="automatic"
-                contentContainerStyle={[
-                  styles.threadListContent,
-                  {
-                    paddingBottom: foldedHeaders ? 0 : iosListPaddingBottom,
-                    paddingTop: 6,
-                  },
-                ]}
+                contentContainerStyle={listContentStyle}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 {...scrollGateHandlers}
@@ -905,10 +883,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 itemsAreEqual={sidebarItemsAreEqual}
                 keyExtractor={(item) => item.key}
                 renderItem={renderListItem}
-                contentContainerStyle={{
-                  paddingBottom: foldedHeaders ? 0 : androidListPaddingBottom,
-                  paddingTop: 6,
-                }}
+                contentContainerStyle={listContentStyle}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 {...scrollGateHandlers}
@@ -937,8 +912,5 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
 const styles = StyleSheet.create({
   threadList: {
     flex: 1,
-  },
-  threadListContent: {
-    paddingHorizontal: 8,
   },
 });
