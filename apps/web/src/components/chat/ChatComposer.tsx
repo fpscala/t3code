@@ -180,6 +180,7 @@ import {
 } from "./composerContextUndo";
 import { ComposerBanner } from "./ComposerBanner";
 import { ReadAloudBar } from "./ReadAloudBar";
+import { T3MemoryBanner } from "./T3MemoryBanner";
 import { T3VoiceBar, T3VoiceToggleButton } from "./T3VoiceBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
@@ -5136,6 +5137,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
+          <T3MemoryBanner
+            enabled={!backgroundThread && !hiddenThread}
+            activeThreadId={activeThreadId}
+          />
           <T3VoiceBar
             enabled={!backgroundThread && !hiddenThread && Boolean(props.onSendVoiceMessage)}
             routeThreadRef={routeThreadRef}
