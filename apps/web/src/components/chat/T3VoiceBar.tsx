@@ -3,6 +3,7 @@ import { T, useGT } from "gt-react";
 import {
   AudioLinesIcon,
   HeadphonesIcon,
+  Maximize2Icon,
   MicIcon,
   MicOffIcon,
   PauseIcon,
@@ -24,6 +25,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerBanner } from "./ComposerBanner";
+import { stripVoicePromptHint, T3VoiceOverlay, type T3VoiceCaptionTurn } from "./T3VoiceOverlay";
 import { VoiceWaveform } from "./VoiceInputPill";
 
 function usePhaseLabel(
@@ -261,14 +263,41 @@ export const T3VoiceBar = memo(function T3VoiceBar(props: {
     voice.ready,
   );
   const readingAlone = !voice.active && voice.readingId !== null;
+  const showOverlay = props.enabled && voice.connected && voice.active && !voice.overlayMinimized;
   const showBar =
-    props.enabled && voice.connected && (voice.active || readingAlone || Boolean(voice.problem));
-  if (!showBar) return null;
+    props.enabled &&
+    voice.connected &&
+    !showOverlay &&
+    (voice.active || readingAlone || Boolean(voice.problem));
+  if (!showOverlay && !showBar) return null;
 
   const statusText = readingAlone ? gt`Javobni o‘qib beryapman…` : phaseText;
   const previewText = voice.problem || (voice.active && voice.said ? `“${voice.said}”` : "");
   const effectiveLevel =
     voice.active && !voice.micOff && !voice.paused ? Math.min(1, Math.sqrt(level) * 1.45) : 0;
+
+  if (showOverlay) {
+    const rawMessages = liveThread?.projection.messages ?? [];
+    const recentTurns: T3VoiceCaptionTurn[] = [];
+    for (const msg of rawMessages.slice(-8)) {
+      if (msg.role !== "user" && msg.role !== "assistant") continue;
+      const cleaned =
+        msg.role === "user" ? stripVoicePromptHint(msg.text ?? "") : (msg.text ?? "").trim();
+      if (!cleaned) continue;
+      recentTurns.push({ id: msg.id, role: msg.role, text: cleaned });
+    }
+    return (
+      <T3VoiceOverlay
+        voice={voice}
+        level={level}
+        statusText={statusText}
+        threadTitle={props.activeThreadTitle}
+        hasPendingRequests={props.hasPendingRequests}
+        turns={recentTurns}
+        onMinimize={() => t3VoiceBridge.setOverlayMinimized(true)}
+      />
+    );
+  }
 
   return (
     <ComposerBanner.Attachment className="transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none">
@@ -405,6 +434,13 @@ export const T3VoiceBar = memo(function T3VoiceBar(props: {
                     <VolumeXIcon className="size-3.5" />
                   </VoiceBarButton>
                 ) : null}
+
+                <VoiceBarButton
+                  label={gt`To‘liq ekranga ochish`}
+                  onClick={() => t3VoiceBridge.setOverlayMinimized(false)}
+                >
+                  <Maximize2Icon className="size-3.5" />
+                </VoiceBarButton>
 
                 <VoiceBarButton
                   label={gt`Ovozli suhbatni tugatish (⌥S)`}

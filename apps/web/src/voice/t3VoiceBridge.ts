@@ -25,6 +25,7 @@ export interface T3VoiceSnapshot {
   readonly said: string;
   readonly reply: string;
   readonly readingId: string | null;
+  readonly overlayMinimized: boolean;
   readonly target: { readonly id: string; readonly title: string | null } | null;
 }
 
@@ -52,6 +53,7 @@ const INITIAL_SNAPSHOT: T3VoiceSnapshot = Object.freeze({
   said: "",
   reply: "",
   readingId: null,
+  overlayMinimized: false,
   target: null,
 });
 
@@ -136,10 +138,17 @@ class T3VoiceBridge {
       const type = msg.t;
       if (type === "snapshot") {
         const rawTarget = msg.target as { id?: unknown; title?: unknown } | null | undefined;
+        const nextActive = Boolean(msg.active);
+        const justActivated = nextActive && !this.snapshot.active;
+        const nextMinimized = !nextActive
+          ? false
+          : justActivated
+            ? false
+            : this.snapshot.overlayMinimized;
         this.updateSnapshot({
           connected: true,
           ready: Boolean(msg.ready),
-          active: Boolean(msg.active),
+          active: nextActive,
           state: isPhase(msg.state) ? msg.state : "idle",
           micOff: Boolean(msg.micOff),
           paused: Boolean(msg.paused),
@@ -151,6 +160,7 @@ class T3VoiceBridge {
           said: typeof msg.said === "string" ? msg.said : "",
           reply: typeof msg.reply === "string" ? msg.reply : "",
           readingId: typeof msg.readingId === "string" ? msg.readingId : null,
+          overlayMinimized: nextMinimized,
           target:
             rawTarget && typeof rawTarget.id === "string"
               ? {
@@ -222,6 +232,11 @@ class T3VoiceBridge {
   };
 
   readonly getSnapshot = (): T3VoiceSnapshot => this.snapshot;
+
+  setOverlayMinimized(minimized: boolean): void {
+    if (this.snapshot.overlayMinimized === minimized) return;
+    this.updateSnapshot({ ...this.snapshot, overlayMinimized: minimized });
+  }
 
   readonly subscribeLevel = (listener: LevelListener): (() => void) => {
     this.levelListeners.add(listener);
