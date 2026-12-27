@@ -10,25 +10,12 @@ import {
   VolumeXIcon,
   XIcon,
 } from "lucide-react";
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { T3VoiceSnapshot, T3VoiceSpeaker } from "~/voice/t3VoiceBridge";
 import { t3VoiceBridge } from "~/voice/t3VoiceBridge";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { T3VoiceOrb } from "./T3VoiceOrb";
-
-export interface T3VoiceCaptionTurn {
-  readonly id: string;
-  readonly role: "user" | "assistant";
-  readonly text: string;
-}
-
-const VOICE_HINT_MARKER = "\n\n[Ovozli suhbat:";
-
-export function stripVoicePromptHint(text: string): string {
-  const idx = text.indexOf(VOICE_HINT_MARKER);
-  return (idx >= 0 ? text.slice(0, idx) : text).trim();
-}
 
 const STAGE_STYLE: React.CSSProperties = {
   background:
@@ -57,24 +44,17 @@ const MUTED_CONTROL_STYLE: React.CSSProperties = {
   backdropFilter: "blur(12px)",
 };
 
-const TRANSCRIPT_MASK_STYLE: React.CSSProperties = {
-  maskImage: "linear-gradient(to bottom, transparent 0%, black 24%, black 100%)",
-  WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 24%, black 100%)",
-};
-
-/** Full-screen live voice overlay with animated orb, live captions, and minimize-to-chat. */
+/** Full-screen live voice overlay with Aurora Wave visualizer and minimize-to-chat. */
 export const T3VoiceOverlay = memo(function T3VoiceOverlay(props: {
   readonly voice: T3VoiceSnapshot;
   readonly level: number;
   readonly statusText: string;
   readonly threadTitle: string | null;
   readonly hasPendingRequests: boolean;
-  readonly turns: readonly T3VoiceCaptionTurn[];
   readonly onMinimize: () => void;
 }) {
   const gt = useGT();
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const { voice, level, statusText, threadTitle, hasPendingRequests, turns, onMinimize } = props;
+  const { voice, level, statusText, threadTitle, hasPendingRequests, onMinimize } = props;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- binds Escape shortcut to minimize voice overlay to chat
   useEffect(() => {
@@ -87,19 +67,6 @@ export const T3VoiceOverlay = memo(function T3VoiceOverlay(props: {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onMinimize]);
-
-  const liveSaid = voice.said.trim();
-  const lastTurn = turns[turns.length - 1];
-  const showPendingSaid =
-    Boolean(liveSaid) && !(lastTurn?.role === "user" && lastTurn.text === liveSaid);
-  const scrollKey = `${turns.length}:${lastTurn?.text.length ?? 0}:${liveSaid}`;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps live caption feed scrolled to latest spoken words
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || !scrollKey) return;
-    el.scrollTop = el.scrollHeight;
-  }, [scrollKey]);
 
   if (typeof document === "undefined") return null;
 
@@ -221,72 +188,47 @@ export const T3VoiceOverlay = memo(function T3VoiceOverlay(props: {
         ) : null}
       </div>
 
-      {/* Bottom: live scrolling transcript + circular controls */}
-      <div className="flex w-full max-w-xl flex-col items-center gap-6">
-        <div
-          ref={scrollRef}
-          style={TRANSCRIPT_MASK_STYLE}
-          className="flex max-h-44 w-full flex-col gap-3 overflow-y-auto px-2 pt-6 pb-1"
+      {/* Bottom: circular controls */}
+      <div className="flex items-center justify-center gap-4 pb-2">
+        <OverlayCircleButton
+          label={voice.micOff ? gt`Mikrofonni yoqish (⌥M)` : gt`Mikrofonni o‘chirish (⌥M)`}
+          onClick={() => t3VoiceBridge.command("toggleMic")}
+          style={voice.micOff ? MUTED_CONTROL_STYLE : CONTROL_STYLE}
+          large
         >
-          {turns.slice(-6).map((turn) => (
-            <div key={turn.id} className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium opacity-55">
-                {turn.role === "user" ? <T>Siz</T> : <T>Agent</T>}
-              </span>
-              <p className="line-clamp-3 text-sm leading-relaxed opacity-90">{turn.text}</p>
-            </div>
-          ))}
-          {showPendingSaid ? (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-medium opacity-55">
-                <T>Siz</T>
-              </span>
-              <p className="text-sm leading-relaxed opacity-75">{liveSaid}</p>
-            </div>
-          ) : null}
-        </div>
+          {voice.micOff ? <MicOffIcon className="size-6" /> : <MicIcon className="size-6" />}
+        </OverlayCircleButton>
 
-        <div className="flex items-center justify-center gap-4">
-          <OverlayCircleButton
-            label={voice.micOff ? gt`Mikrofonni yoqish (⌥M)` : gt`Mikrofonni o‘chirish (⌥M)`}
-            onClick={() => t3VoiceBridge.command("toggleMic")}
-            style={voice.micOff ? MUTED_CONTROL_STYLE : CONTROL_STYLE}
-            large
-          >
-            {voice.micOff ? <MicOffIcon className="size-6" /> : <MicIcon className="size-6" />}
-          </OverlayCircleButton>
+        <OverlayCircleButton
+          label={voice.paused ? gt`Davom ettirish (⌥P)` : gt`To‘xtatib turish (⌥P)`}
+          onClick={() => t3VoiceBridge.command("togglePause")}
+          style={CONTROL_STYLE}
+        >
+          {voice.paused ? (
+            <PlayIcon className="size-5 fill-current" />
+          ) : (
+            <PauseIcon className="size-5 fill-current" />
+          )}
+        </OverlayCircleButton>
 
+        {voice.state === "speaking" ? (
           <OverlayCircleButton
-            label={voice.paused ? gt`Davom ettirish (⌥P)` : gt`To‘xtatib turish (⌥P)`}
-            onClick={() => t3VoiceBridge.command("togglePause")}
+            label={gt`Javobni to‘xtatish`}
+            onClick={() => t3VoiceBridge.command("interrupt")}
             style={CONTROL_STYLE}
           >
-            {voice.paused ? (
-              <PlayIcon className="size-5 fill-current" />
-            ) : (
-              <PauseIcon className="size-5 fill-current" />
-            )}
+            <VolumeXIcon className="size-5" />
           </OverlayCircleButton>
+        ) : null}
 
-          {voice.state === "speaking" ? (
-            <OverlayCircleButton
-              label={gt`Javobni to‘xtatish`}
-              onClick={() => t3VoiceBridge.command("interrupt")}
-              style={CONTROL_STYLE}
-            >
-              <VolumeXIcon className="size-5" />
-            </OverlayCircleButton>
-          ) : null}
-
-          <OverlayCircleButton
-            label={gt`Ovozli suhbatni tugatish (⌥S)`}
-            onClick={() => t3VoiceBridge.command("stop")}
-            style={CONTROL_STYLE}
-            large
-          >
-            <XIcon className="size-6" />
-          </OverlayCircleButton>
-        </div>
+        <OverlayCircleButton
+          label={gt`Ovozli suhbatni tugatish (⌥S)`}
+          onClick={() => t3VoiceBridge.command("stop")}
+          style={CONTROL_STYLE}
+          large
+        >
+          <XIcon className="size-6" />
+        </OverlayCircleButton>
       </div>
     </div>,
     document.body,

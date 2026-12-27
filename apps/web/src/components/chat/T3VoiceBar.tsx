@@ -25,7 +25,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerBanner } from "./ComposerBanner";
-import { stripVoicePromptHint, T3VoiceOverlay, type T3VoiceCaptionTurn } from "./T3VoiceOverlay";
+import { T3VoiceOverlay } from "./T3VoiceOverlay";
 import { VoiceWaveform } from "./VoiceInputPill";
 
 function usePhaseLabel(
@@ -277,15 +277,6 @@ export const T3VoiceBar = memo(function T3VoiceBar(props: {
     voice.active && !voice.micOff && !voice.paused ? Math.min(1, Math.sqrt(level) * 1.45) : 0;
 
   if (showOverlay) {
-    const rawMessages = liveThread?.projection.messages ?? [];
-    const recentTurns: T3VoiceCaptionTurn[] = [];
-    for (const msg of rawMessages.slice(-8)) {
-      if (msg.role !== "user" && msg.role !== "assistant") continue;
-      const cleaned =
-        msg.role === "user" ? stripVoicePromptHint(msg.text ?? "") : (msg.text ?? "").trim();
-      if (!cleaned) continue;
-      recentTurns.push({ id: msg.id, role: msg.role, text: cleaned });
-    }
     return (
       <T3VoiceOverlay
         voice={voice}
@@ -293,7 +284,6 @@ export const T3VoiceBar = memo(function T3VoiceBar(props: {
         statusText={statusText}
         threadTitle={props.activeThreadTitle}
         hasPendingRequests={props.hasPendingRequests}
-        turns={recentTurns}
         onMinimize={() => t3VoiceBridge.setOverlayMinimized(true)}
       />
     );
