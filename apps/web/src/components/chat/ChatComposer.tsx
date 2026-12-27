@@ -180,6 +180,7 @@ import {
 } from "./composerContextUndo";
 import { ComposerBanner } from "./ComposerBanner";
 import { ReadAloudBar } from "./ReadAloudBar";
+import { T3VoiceBar, T3VoiceToggleButton } from "./T3VoiceBar";
 import { composerMainSurfaceClassName } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -631,6 +632,7 @@ export interface ChatComposerProps {
     dispatchMode?: ComposerDispatchMode,
     submissionIntent?: ComposerSubmissionIntent,
   ) => void;
+  onSendVoiceMessage?: ((text: string) => Promise<void>) | undefined;
   onSteerNextQueuedMessage: () => boolean;
   /** Queued messages, or background work the thread waits on. */
   threadOwesWork: () => boolean;
@@ -5134,6 +5136,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
+          <T3VoiceBar
+            enabled={!backgroundThread && !hiddenThread && Boolean(props.onSendVoiceMessage)}
+            routeThreadRef={routeThreadRef}
+            activeThreadId={activeThreadId}
+            activeThreadTitle={activeThread?.title ?? null}
+            isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
+            hasPendingRequests={pendingApprovals.length > 0 || pendingUserInputs.length > 0}
+            onSendVoiceMessage={props.onSendVoiceMessage}
+          />
           <ReadAloudBar />
           {showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
@@ -5587,6 +5598,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
+                    {!backgroundThread && !hiddenThread && props.onSendVoiceMessage ? (
+                      <T3VoiceToggleButton disabled={!canOperateThread} />
+                    ) : null}
                     {speechControls}
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}

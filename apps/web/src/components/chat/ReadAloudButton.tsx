@@ -1,11 +1,12 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useGT } from "gt-react";
-import { Volume2Icon } from "lucide-react";
+import { SquareIcon, Volume2Icon } from "lucide-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ReadAloudSettings } from "@t3tools/contracts/readAloud";
 import { useClientSettings } from "../../hooks/useSettings";
 import { readAloudButtonAction } from "@t3tools/client-runtime/read-aloud";
 import { readAloudController, warmReadAloud } from "../../speech/readAloud";
+import { t3VoiceBridge } from "../../voice/t3VoiceBridge";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
@@ -27,7 +28,39 @@ type ReadAloudButtonProps = {
 };
 
 export function ReadAloudButton(props: ReadAloudButtonProps) {
+  const voice = useSyncExternalStore(t3VoiceBridge.subscribe, t3VoiceBridge.getSnapshot);
   const settings = useClientSettings((value) => value.readAloud);
+  const gt = useGT();
+  if (voice.connected) {
+    const reading = voice.readingId === props.id;
+    const label = reading ? gt`Stop reading` : gt`Read aloud`;
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="xs"
+              variant={reading ? "secondary" : "ghost-muted"}
+              aria-label={label}
+              aria-pressed={reading}
+              onClick={() => {
+                if (reading) t3VoiceBridge.stopReadAloud();
+                else t3VoiceBridge.readAloud(props.id, props.text);
+              }}
+            >
+              {reading ? (
+                <SquareIcon className="size-2.5 fill-current" />
+              ) : (
+                <Volume2Icon className="size-3" />
+              )}
+            </Button>
+          }
+        />
+        <TooltipPopup>{label}</TooltipPopup>
+      </Tooltip>
+    );
+  }
   if (settings.provider === "off") return null;
   return <EnabledReadAloudButton {...props} settings={settings} />;
 }

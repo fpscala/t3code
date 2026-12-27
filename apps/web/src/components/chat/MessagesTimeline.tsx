@@ -3,6 +3,7 @@ import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
 import { toastReadAloudError } from "./ReadAloudButton";
+import { t3VoiceBridge } from "../../voice/t3VoiceBridge";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
@@ -73,6 +74,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentRef,
   type ReactNode,
   type Ref,
@@ -852,8 +854,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
       ? row.message.text
       : null;
   };
+  const t3VoiceConnected = useSyncExternalStore(
+    t3VoiceBridge.subscribe,
+    () => t3VoiceBridge.getSnapshot().connected,
+  );
   const readFromHere =
-    readAloudSettings.provider === "off"
+    !t3VoiceConnected && readAloudSettings.provider === "off"
       ? undefined
       : {
           canRead: (messageId: string) => readableText(messageId) !== null,
@@ -862,6 +868,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
             if (markdown === null) return;
             const id = `${routeThreadKey}:${messageId}`;
             const from = readAloudSourceAt(id, markdown, node, offset);
+            if (t3VoiceConnected) {
+              const slice = from !== null && from > 0 ? markdown.slice(from) : markdown;
+              t3VoiceBridge.readAloud(id, slice);
+              return;
+            }
             void readAloudController
               .start(id, markdown, readAloudSettings, from ?? undefined, from !== null, undefined, {
                 windowsDrivePaths,

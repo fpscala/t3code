@@ -3757,6 +3757,40 @@ export default function ChatView(props: ChatViewProps) {
     void onSend(undefined, "auto", "foreground", { annotation, image });
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
+  const sendVoiceMessage = async (text: string) => {
+    if (isServerThread && activeThreadId !== null) {
+      const sendContext = composerRef.current?.getSendContext();
+      const result = await startThreadTurn({
+        environmentId,
+        input: {
+          threadId: activeThreadId,
+          message: { messageId: newMessageId(), role: "user", text, attachments: [] },
+          ...(sendContext?.selectedModelSelection
+            ? { modelSelection: sendContext.selectedModelSelection }
+            : {}),
+          runtimeMode,
+          interactionMode: activeThread?.interactionMode ?? DEFAULT_INTERACTION_MODE,
+          dispatchMode: "queue",
+        },
+      });
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        setThreadError(
+          activeThreadId,
+          thrownErrorMessage(error, messages) ?? gt`Could not send voice message.`,
+        );
+      }
+      return;
+    }
+    const sendContext = composerRef.current?.getSendContext();
+    if (sendContext) {
+      captureDetachedSend()(undefined, "auto", "foreground", undefined, {
+        prompt: text,
+        sendContext,
+      });
+    }
+  };
+  const sendVoiceMessageStable = useStableCallback(sendVoiceMessage);
   const onComposerResumeStable = useStableCallback(onResume);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
@@ -4668,6 +4702,9 @@ export default function ChatView(props: ChatViewProps) {
                                 onPageScrollRelease={onComposerPageScrollReleaseStable}
                                 onCompactContext={onComposerCompactContextStable}
                                 onSend={onComposerSendStable}
+                                onSendVoiceMessage={
+                                  parentPanel ? undefined : sendVoiceMessageStable
+                                }
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                                 threadOwesWork={threadOwesWorkStable}
                                 captureDetachedSend={captureDetachedSend}
