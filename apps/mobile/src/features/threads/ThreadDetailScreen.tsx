@@ -267,6 +267,8 @@ import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
+import { useUzbekVoiceSession } from "../uzbek-voice/useUzbekVoiceSession";
+import { UzbekVoiceMiniBar, UzbekVoiceOverlay } from "../uzbek-voice/UzbekVoiceOverlay";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
@@ -1595,6 +1597,15 @@ function ThreadDetailBody(
       : (appAtomRegistry.get(
           environmentThreadDetails.pendingRequestsAtom(props.selectedThreadDetailRef),
         )?.approvals ?? []);
+  const pendingVoiceRequestId =
+    props.activePendingApproval?.requestId ?? props.activePendingUserInput?.requestId ?? null;
+  const uzbekVoice = useUzbekVoiceSession({
+    detailRef: props.selectedThreadDetailRef,
+    activeThreadBusy: props.activeThreadBusy,
+    pendingRequestId: pendingVoiceRequestId !== null ? String(pendingVoiceRequestId) : null,
+    onSendCommand: props.onSendCommand,
+  });
+
   const handleSendMessage = async (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
@@ -2214,6 +2225,7 @@ function ThreadDetailBody(
                       environmentId={props.environmentId}
                       threadId={props.selectedThread.id}
                     />
+                    <UzbekVoiceMiniBar voice={uzbekVoice} />
                     {props.activePendingApproval || props.activePendingUserInput ? (
                       <Animated.View
                         className="shrink-0 gap-3 px-4 pb-3"
@@ -2413,6 +2425,8 @@ function ThreadDetailBody(
                         onResumeQueue={props.onResumeQueue}
                         onSendMessage={handleSendMessage}
                         onShowUsageLimits={showUsageLimits}
+                        onOpenLiveVoice={uzbekVoice.open}
+                        liveVoiceActive={uzbekVoice.active}
                         canSwitchProvider={props.canSwitchThreadProvider}
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
@@ -2434,6 +2448,11 @@ function ThreadDetailBody(
           {...(canClearGoal ? { onClear: () => void runGoalCommand("/goal clear") } : {})}
         />
       ) : null}
+      <UzbekVoiceOverlay
+        voice={uzbekVoice}
+        threadTitle={props.selectedThread.title}
+        hasPendingRequests={Boolean(props.activePendingApproval || props.activePendingUserInput)}
+      />
     </View>
   );
 }

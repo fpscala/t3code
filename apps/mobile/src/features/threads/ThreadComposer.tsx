@@ -41,7 +41,7 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { Keyboard, Platform, View } from "react-native";
+import { Keyboard, Platform, Pressable, View } from "react-native";
 import { composerImageGallery } from "../../lib/composerImageGallery";
 import { filePreviewGallery } from "../../lib/filePreviewGallery";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -232,6 +232,8 @@ export interface ThreadComposerProps {
     stillSendable?: () => boolean,
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
+  readonly onOpenLiveVoice?: () => void;
+  readonly liveVoiceActive?: boolean;
   readonly canSwitchProvider: boolean;
   readonly onHeightChange?: (height: number) => void;
   readonly onEditorFocusChange?: (focused: boolean) => void;
@@ -1366,6 +1368,39 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onStop={voiceInput.stop}
                   onCancel={voiceInput.cancel}
                 />
+                {!props.isDraft && props.onOpenLiveVoice && props.canOperateThread ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={gt`O‘zbekcha jonli ovozli suhbat`}
+                    accessibilityState={{ selected: props.liveVoiceActive === true }}
+                    disabled={isSubmissionLocked}
+                    onPress={props.onOpenLiveVoice}
+                    className="size-[44px] shrink-0 items-center justify-center active:opacity-70"
+                  >
+                    <View
+                      style={{
+                        width: usesLargeControls ? 40 : 30,
+                        height: usesLargeControls ? 40 : 30,
+                      }}
+                      className={
+                        props.liveVoiceActive
+                          ? "items-center justify-center rounded-full bg-foreground/15"
+                          : "items-center justify-center rounded-full bg-transparent"
+                      }
+                    >
+                      <SymbolView
+                        name="waveform"
+                        size={usesLargeControls ? 19 : 16}
+                        weight="semibold"
+                        tintColor={props.liveVoiceActive ? "#38BDF8" : undefined}
+                        tintColorClassName={
+                          props.liveVoiceActive ? undefined : "accent-foreground-secondary"
+                        }
+                        type="monochrome"
+                      />
+                    </View>
+                  </Pressable>
+                ) : null}
                 {showStopAction && !dictationOwnsSend ? (
                   <ComposerActionButton
                     size={usesLargeControls ? "large" : "regular"}
